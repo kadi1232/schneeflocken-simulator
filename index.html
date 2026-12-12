@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schneeflocken-Simulator © Kilian Hofmann</title>
+<style>
+ :root{--navy:#0b2a4a;--mid:#16436f;--ice:#e8f6ff;--accent:#5bb8e8;}
+ *{box-sizing:border-box}
+ body{margin:0;font-family:"Segoe UI",Arial,sans-serif;background:#eef4f9;color:#16293b}
+ header{background:var(--navy);color:#fff;padding:12px 20px}
+ header h1{margin:0;font-size:22px;font-weight:600}
+ header p{margin:3px 0 0;font-size:13px;opacity:.8}
+ main{display:flex;flex-wrap:wrap;gap:16px;padding:16px;max-width:1150px;margin:auto}
+ .panel{background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.15);padding:14px}
+ #left{flex:0 0 auto}
+ #right{flex:1 1 320px;min-width:300px}
+ canvas{display:block;background:var(--navy);border-radius:8px;width:min(92vw,640px);height:min(92vw,640px)}
+ h2{font-size:16px;margin:0 0 8px;color:var(--mid)}
+ .row{margin:10px 0}
+ .row label{display:flex;justify-content:space-between;font-size:14px}
+ .row .hint{font-size:12px;color:#587087;margin-top:2px}
+ input[type=range]{width:100%}
+ button{border:0;border-radius:6px;padding:8px 14px;margin:3px 4px 3px 0;font-size:14px;cursor:pointer;background:var(--mid);color:#fff}
+ button.sec{background:#d5e3ee;color:var(--navy)}
+ button:hover{filter:brightness(1.12)}
+ .presets button{background:#d5e3ee;color:var(--navy)}
+ .stats{font-size:13px;margin-top:8px;color:#34495e}
+ details{margin-top:8px;font-size:14px;line-height:1.45}
+ summary{cursor:pointer;font-weight:600;color:var(--mid)}
+ ol,ul{padding-left:20px;margin:6px 0}
+ #status{font-size:13px;font-weight:600;color:#c0392b;min-height:18px}
+</style>
+</head>
+<body>
+<header>
+ <h1>❄ Schneeflocken-Simulator</h1>
+ <p>Zellulärer Automat auf einem Sechsecksraster, nach dem Modell von Clifford Reiter (2005). Thema Feststoffe (Kristalle)</p>
+</header>
+<main>
+ <div id="left" class="panel">
+  <canvas id="cv" width="700" height="700"></canvas>
+  <div class="stats">Schritt: <b id="stStep">0</b> &nbsp;|&nbsp; Eis-Zellen: <b id="stCells">1</b> &nbsp;|&nbsp; Radius: <b id="stRad">0</b> Zellen</div>
+  <div id="status"></div>
+ </div>
+ <div id="right">
+  <div class="panel">
+   <h2>Steuerung</h2>
+   <button id="bStart">▶ Start</button><button id="bPause" class="sec">❚❚ Pause</button><button id="bReset" class="sec">↺ Neu starten</button>
+   <div class="row"><b>Voreinstellungen</b>
+    <div class="presets">
+     <button data-p="dendrit">Dendrit</button><button data-p="stern">Stern</button><button data-p="dicht">dicker Stern</button><button data-p="platte">Plättchen</button>
+    </div>
+   </div>
+   <div class="row"><label>Diffusionskonstante α (Verteilung) <span id="vA"></span></label>
+    <input type="range" id="sA" min="0.2" max="2" step="0.05"><div class="hint">Wie schnell verteilt sich der Dampf auf die Nachbarzellen?</div></div>
+   <div class="row"><label>Hintergrundfeuchtigkeit β (Dampf in der Umgebung) <span id="vB"></span></label>
+    <input type="range" id="sB" min="0.2" max="0.95" step="0.01"><div class="hint">Wie viel Wasserdampf ist am Anfang überall vorhanden?</div></div>
+   <div class="row"><label>Anlagerungsrate γ (&bdquo;Frost&ldquo;) <span id="vG"></span></label>
+    <input type="range" id="sG" min="-5" max="-1" step="0.05"><div class="hint">Wie viel Wasser lagert sich pro Schritt an Eis an? (logarithmische Skala)</div></div>
+   <div class="row"><label>Zufall <span id="vN"></span></label>
+    <input type="range" id="sN" min="0" max="10" step="1"><div class="hint">Simulation kleiner Störungen in der Luft. 0 = perfekt symmetrisch.</div></div>
+   <div class="row"><label>Geschwindigkeit <span id="vS"></span></label>
+    <input type="range" id="sS" min="1" max="20" step="1"></div>
+   <div class="row"><label><input type="checkbox" id="cAge"> Wachstumsringe farbig anzeigen</label></div>
+  </div>
+  <div class="panel" style="margin-top:14px">
+   <h2>So funktioniert&rsquo;s</h2>
+   <ul>
+    <li>Jede Zelle speichert eine Menge Wasser. Ab dem Wert <b>1</b> gilt sie als <b>Eis</b>.</li>
+    <li>Eis und seine sechs Nachbarn sind <b>aufnahmebereit</b>: Sie behalten ihr Wasser und bekommen pro Schritt γ dazu.</li>
+    <li>Alle anderen Zellen verteilen ihr Wasser gleichmäßig an die Nachbarn (Diffusion).</li>
+    <li>Das Sechsecksraster bildet das hexagonale Eisgitter nach.</li>
+   </ul>
+   <details><summary>Aufgaben für die Gruppe</summary>
+    <ol>
+     <li>Starte die Voreinstellung &bdquo;Dendrit&ldquo; und beschreibe die Flocke in zwei Sätzen.</li>
+     <li>Ändere <b>nur</b> die Feuchte β (±0,1). Was verändert sich an der Form und an der Wachstumsgeschwindigkeit?</li>
+     <li>Ändere <b>nur</b> γ. Notiere deine Beobachtung.</li>
+     <li>Erhöhe den Zufall auf 3–5 und starte zweimal. Sind beide Flocken gleich?</li>
+     <li>Vergleiche mit dem Nakaya-Diagramm auf deiner Stationskarte: Wo passt das Modell, wo nicht?</li>
+    </ol>
+   </details>
+   <details><summary>Hinweis zum Modell</summary>
+    Das Modell ist stark vereinfacht. Temperatur kommt gar nicht vor, und die Wirkung von β lässt sich nicht eins zu eins auf das Nakaya-Diagramm übertragen. Gerade das ist spannend: Wo stimmt das Modell mit echten Schneekristallen überein (sechs Arme, Verzweigungen, jede Flocke anders), und wo nicht?
+   </details>
+  </div>
+ </div>
+</main>
+<script>
+/*CORE*/
+function makeSim(R){
+  const W=2*R+1, n=W*W;
+  const inside=new Uint8Array(n), inner=[];
+  for(let r=-R;r<=R;r++)for(let q=-R;q<=R;q++){
+    const d=Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r));
+    if(d<=R){const i=(r+R)*W+(q+R);inside[i]=1; if(d<R)inner.push(i);}
+  }
+  const off=[1,-1,W,-W,1-W,W-1];
+  const s=new Float32Array(n), ns=new Float32Array(n), u=new Float32Array(n), v=new Float32Array(n);
+  const fr=new Uint8Array(n), rec=new Uint8Array(n), age=new Int32Array(n);
+  const sim={R,W,n,inside,s,fr,age,step:0,count:1,maxd:0,done:false,beta:0.4};
+  sim.reset=function(beta,noise){
+    sim.beta=beta;sim.step=0;sim.count=1;sim.maxd=0;sim.done=false;
+    for(let i=0;i<n;i++){ if(inside[i]){ s[i]=beta*(1+noise*(Math.random()-0.5)); } else s[i]=beta; fr[i]=0; age[i]=-1; }
+    const c=R*W+R; s[c]=1; fr[c]=1; age[c]=0;
+  };
+  sim.advance=function(alpha,gamma){
+    for(let k=0;k<inner.length;k++){const i=inner[k]; fr[i]=s[i]>=1?1:0;}
+    for(let k=0;k<inner.length;k++){const i=inner[k];
+      let r=fr[i];
+      if(!r){for(let j=0;j<6;j++){if(fr[i+off[j]]){r=1;break;}}}
+      rec[i]=r;
+      if(r){u[i]=0;v[i]=s[i]+gamma;}else{u[i]=s[i];v[i]=0;}
+    }
+    for(let k=0;k<inner.length;k++){const i=inner[k];
+      let sum=0;
+      for(let j=0;j<6;j++){const m=i+off[j]; sum+= inside[m]&&innerMask(m)?u[m]:sim.beta;}
+      const un=u[i]+alpha/2*(sum/6-u[i]);
+      ns[i]=un+v[i];
+    }
+    let newc=0,maxd=sim.maxd;
+    sim.step++;
+    for(let k=0;k<inner.length;k++){const i=inner[k]; s[i]=ns[i];
+    }
+    for(let k=0;k<inner.length;k++){const i=inner[k];
+      if(s[i]>=1&&age[i]<0){age[i]=sim.step;newc++;
+        const q=(i%W)-R, r=Math.floor(i/W)-R; const d=Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r)); if(d>maxd)maxd=d;}
+    }
+    sim.count+=newc; sim.maxd=maxd; if(maxd>=R-3)sim.done=true;
+  };
+  const innerSet=new Uint8Array(n); inner.forEach(i=>innerSet[i]=1);
+  function innerMask(m){return innerSet[m]===1;}
+  return sim;
+}
+const PRESETS={dendrit:{beta:0.40,gamma:0.0001,alpha:1.0},stern:{beta:0.50,gamma:0.0005,alpha:1.0},dicht:{beta:0.60,gamma:0.01,alpha:1.0},platte:{beta:0.90,gamma:0.05,alpha:1.0}};
+/*ENDCORE*/
+if(typeof document!=='undefined'){
+const R=80, SQ=Math.sqrt(3);
+const sim=makeSim(R);
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+const scale=(cv.width/2-6)/(R*SQ);
+let running=false, timer=null;
+const $=id=>document.getElementById(id);
+const sB=$('sB'),sG=$('sG'),sA=$('sA'),sN=$('sN'),sS=$('sS'),cAge=$('cAge');
+function gamma(){return Math.pow(10,parseFloat(sG.value));}
+function labels(){ $('vB').textContent=parseFloat(sB.value).toFixed(2); $('vG').textContent=gamma().toExponential(1).replace('e-','·10⁻').replace('+',''); $('vA').textContent=parseFloat(sA.value).toFixed(2); $('vN').textContent=sN.value; $('vS').textContent=sS.value;}
+function setParams(p){sB.value=p.beta;sG.value=Math.log10(p.gamma);sA.value=p.alpha;labels();}
+function hex(cx,cy,r){ctx.beginPath();for(let i=0;i<6;i++){const a=Math.PI/6+i*Math.PI/3;const x=cx+r*Math.cos(a),y=cy+r*Math.sin(a);i?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.closePath();ctx.fill();}
+function color(age){ if(!cAge.checked)return '#e8f6ff'; const h=(200+age*0.35)%360; return 'hsl('+h+',80%,'+(78-Math.min(age,400)*0.03)+'%)'; }
+function drawCell(i){const q=(i%sim.W)-R, r=Math.floor(i/sim.W)-R; const x=cv.width/2+scale*SQ*(q+r/2), y=cv.height/2+scale*1.5*r; ctx.fillStyle=color(sim.age[i]); hex(x,y,scale*1.03);}
+function redrawAll(){ctx.fillStyle='#0b2a4a';ctx.fillRect(0,0,cv.width,cv.height); for(let i=0;i<sim.n;i++) if(sim.age[i]>=0) drawCell(i);}
+function updateStats(){ $('stStep').textContent=sim.step; $('stCells').textContent=sim.count; $('stRad').textContent=sim.maxd; $('status').textContent=sim.done?'Die Flocke hat den Rand erreicht.':'';}
+function reset(){ stop(); sim.reset(parseFloat(sB.value),parseFloat(sN.value)*0.02); redrawAll(); updateStats(); }
+function tick(){
+  const per=parseInt(sS.value);
+  for(let k=0;k<per&&!sim.done;k++){
+    sim.advance(parseFloat(sA.value),gamma());
+  }
+  redrawAll(); updateStats();
+  if(sim.done) stop();
+}
+function start(){ if(sim.done){reset();} if(running)return; running=true; timer=setInterval(tick,40);}
+function stop(){running=false; if(timer){clearInterval(timer);timer=null;}}
+$('bStart').onclick=start; $('bPause').onclick=stop; $('bReset').onclick=reset;
+document.querySelectorAll('.presets button').forEach(b=>b.onclick=()=>{setParams(PRESETS[b.dataset.p]);reset();start();});
+[sB,sG,sA,sN,sS].forEach(e=>e.oninput=labels);
+cAge.onchange=redrawAll;
+setParams(PRESETS.dendrit); sN.value=0; sS.value=6; labels(); reset();
+}
+</script>
+</body>
+</html>
